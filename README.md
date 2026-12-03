@@ -17,6 +17,9 @@ summary, technical skills, production platform projects, achievements, and a con
 | `styles.css` | Design tokens, light/dark theming, responsive layout |
 | `script.js` | Theme toggle, mobile nav, project filtering, counters, scroll reveal, form validation |
 | `404.html` | Custom not-found page |
+| `tests/` | Dependency-free browser test suite (58 tests) plus a headless jsdom runner |
+| `instructions.md` | Contributor and AI-agent working instructions |
+| `.github/` | CI workflow, review agent, and the `test-changes` skill |
 
 No build step, no dependencies, no framework. Open `index.html` directly or serve the folder.
 
@@ -53,6 +56,23 @@ Notes for anyone forking this:
 python -m http.server 8000
 # then open http://localhost:8000
 ```
+
+## Tests
+
+The suite is dependency-free and runs in a browser — no install, no build.
+
+```bash
+# Browser: open tests/index.html  → expect "58 passed, 0 failed"
+# Headless (CI only, requires Node):
+npm install --no-save jsdom@24
+node tests/run.js
+```
+
+It covers field validation, the contact form (including duplicate-submit and failure paths), project
+filtering, theme toggle, mobile nav, and PRIVACY regressions. It does **not** test layout or visual
+rendering — check a CSS change in a browser, in both themes.
+
+CI runs the suite on every push and pull request (`.github/workflows/tests.yml`).
 
 ## Deployment
 

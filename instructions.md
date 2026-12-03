@@ -1,263 +1,383 @@
-# AI Engineer Working Instructions — Agentic Workflow Application
+# Working Instructions — Rajeev Ponna Portfolio
 
-> **Audience:** AI engineers and coding agents contributing to this project.
-> **Status:** Working specification. Update this file when architecture or conventions change.
-> **Stack:** Python 3.11+ · LangGraph · LangChain · Pydantic v2
+> **Audience:** engineers and AI agents contributing to this repository.
+> **Status:** Current. Update this file when architecture, commands, or conventions change.
+> **Stack:** Static HTML5 · CSS3 · vanilla JavaScript (ES2020+) · zero build step.
+> **Live site:** https://ponnarajeev.github.io/myportfolio/
 
 ---
 
-## 1. Project Overview
+## 1. What This Project Is
 
-This project is an **agentic workflow application**: a system that decomposes a user goal into
-steps, dispatches those steps to LLM-backed agents and tools, manages shared state across the run,
-and recovers gracefully from partial failure.
+A **static portfolio site** for Rajeev Ponna (OpenShift Platform / Production Operations Engineer).
+It presents a professional summary, technical skills, production platform projects, achievements,
+and a contact form. It is hosted on **GitHub Pages**, deployed from the `main` branch root.
 
-Unlike a single prompt-and-response chatbot, the unit of work here is a **graph of nodes** executed
-by LangGraph, with explicit state, deterministic control flow, and observable transitions.
+This is deliberately **not** an application: there is no server, no framework, no bundler, and no
+package manager in the project itself. The site is four static files plus a test suite and CI.
 
 ### Design principles
 
-1. **State is explicit.** Everything the workflow needs lives in a typed state object that is
-   passed between nodes. No hidden module-level globals, no reliance on conversation history
-   as the source of truth.
-2. **Control flow is code, not vibes.** Routing decisions are ordinary Python functions returning
-   well-defined keys. An LLM may *inform* a decision; it never silently owns it.
-3. **Every step is observable.** Each node emits structured logs and traces so a failed run can be
-   reconstructed after the fact.
-4. **Tools are contracts.** A tool's schema, side effects, error semantics, and idempotency are
-   documented before it is wired into an agent.
-5. **Fail loudly in development, gracefully in production.** Retries and fallbacks are opt-in per
-   node and visible in configuration, never an invisible blanket wrapper.
+1. **No build step.** The browser loads `index.html`, `styles.css` and `script.js` directly. Never
+   introduce a bundler, transpiler, or framework without an explicit decision recorded here.
+2. **Progressive enhancement.** The page must be readable and navigable with JavaScript disabled.
+   JS adds theme toggling, filtering and validation — it does not gate the content.
+3. **Accessibility is a requirement, not a polish pass.** Semantic landmarks, ARIA where needed,
+   visible focus, and a working reduced-motion path.
+4. **Nothing personal is published in the markup.** No email address, no phone number. Contact is
+   via the form and the LinkedIn link only. See §6.
+5. **Verify against a real browser.** This project has a test suite, but it does not test layout or
+   rendering — see §8.
 
 ---
 
-## 2. Architecture
-
-### 2.1 Execution model
+## 2. Repository Layout
 
 ```
-                 ┌──────────────────────────────────────────────┐
-   user goal ──▶ │  entry node (validate + normalize input)      │
-                 └───────────────────┬──────────────────────────┘
-                                     ▼
-                 ┌──────────────────────────────────────────────┐
-                 │  planner   (goal → ordered task list)         │
-                 └───────────────────┬──────────────────────────┘
-                                     ▼
-                 ┌──────────────────────────────────────────────┐
-                 │  router  ──────▶ conditional edge             │
-                 └───┬─────────────────────┬────────────────┬───┘
-                     ▼                     ▼                ▼
-                 ┌────────┐          ┌──────────┐     ┌───────────┐
-                 │ agent  │ ◀──────▶ │  tools   │     │ fallback  │
-                 │ (LLM)  │          │ (side    │     │ / clarify │
-                 └───┬────┘          │  effects)│     └───────────┘
-                     │               └──────────┘
-                     ▼
-                 ┌──────────────────────────────────────────────┐
-                 │  synthesizer (assemble final answer)          │
-                 └───────────────────┬──────────────────────────┘
-                                     ▼
-                 ┌──────────────────────────────────────────────┐
-                 │  persistence (checkpoint + artifact write)    │
-                 └──────────────────────────────────────────────┘
-```
-
-### 2.2 Core concepts and where they live
-
-| Concept | Implementation | Notes |
-|---|---|---|
-| Workflow definition | `StateGraph` built in `graph/build.py` | One builder function per workflow; no graph construction at import time |
-| Shared state | `TypedDict` / Pydantic model in `graph/state.py` | Fields declare their own reducer where concurrent writes are possible |
-| Node | Pure-ish function `(state) -> dict` in `nodes/` | Returns only the keys it changes |
-| Conditional edge | Function in `graph/routing.py` | Must be total: every return value maps to a declared edge |
-| Tool | `@tool`-decorated callable in `tools/` | Typed args, typed return, documented failure modes |
-| LLM client | Configured once in `llm/factory.py` | Never instantiate clients inside node bodies |
-| Prompt | Template file in `prompts/` loaded by name | No inline multi-line prompt strings in node code |
-| Persistence | Checkpointer (dev: in-memory, prod: durable store) | Keyed per `thread_id` |
-
-### 2.3 State design rules
-
-- Give the state a `messages` field only if the workflow is genuinely conversational. Do not use
-  message history as a substitute for structured fields.
-- Any field written by more than one concurrent branch **must** declare an explicit reducer
-  (e.g. append/merge). Silent last-write-wins is a bug, not a default.
-- Track run metadata (`run_id`, `thread_id`, `attempt`, `started_at`) in the state so logs and
-  traces can be correlated without out-of-band context.
-- Model partial progress explicitly (`completed_steps`, `pending_steps`, `errors`) so a resumed
-  run knows where it stopped.
-
----
-
-## 3. Repository Layout
-
-```
-project/
-├── instructions.md            # this file
-├── README.md                  # setup + usage for humans
-├── pyproject.toml             # deps, tool config (ruff, mypy, pytest)
-├── .env.example               # every required var, no real secrets
-├── src/<package>/
-│   ├── graph/
-│   │   ├── state.py           # state schema + reducers
-│   │   ├── build.py           # graph assembly
-│   │   └── routing.py         # conditional-edge logic
-│   ├── nodes/                 # one module per node
-│   ├── tools/                 # tool implementations
-│   ├── llm/
-│   │   └── factory.py         # client construction + model config
-│   ├── prompts/               # prompt templates
-│   ├── config.py              # typed settings, validated at startup
-│   ├── observability.py       # logging + tracing setup
-│   └── cli.py                 # entry point
+myportfolio/
+├── index.html                    # The page: hero, skills, projects, achievements, contact
+├── styles.css                    # Design tokens, theming, layout, components
+├── script.js                     # Behaviour (single IIFE, no modules)
+├── 404.html                      # Custom not-found page
+├── README.md                     # Human-facing overview
+├── instructions.md               # This file
 ├── tests/
-│   ├── unit/                  # pure logic, no network
-│   ├── integration/           # graph wiring with fake models
-│   └── evals/                 # quality/behaviour datasets
-└── docs/
-    ├── adr/                   # architecture decision records
-    └── runbooks/              # operational procedures
+│   ├── index.html                # Browser test runner — open this to run the suite
+│   ├── harness.js                # Assertions, fetch stubbing, timeouts, runner
+│   ├── run.js                    # Headless jsdom runner (used by CI)
+│   ├── fixtures/dom-fixture.js   # Fixture DOM mirroring the real page
+│   ├── validate-field.test.js
+│   ├── set-field-error.test.js
+│   ├── contact-form.test.js
+│   ├── filter-projects.test.js
+│   └── app-misc.test.js
+└── .github/
+    ├── workflows/tests.yml       # CI: runs the suite on push/PR
+    ├── agents/reviewer.agent.md  # Read-only review agent
+    └── skills/test-changes/      # Skill: select and run the relevant tests
 ```
 
 ---
 
-## 4. Environment & Setup
+## 3. Environment & Setup
+
+**Prerequisites: none.** No `package.json`, no `pyproject.toml`, no environment variables.
+
+### Run the site locally
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env             # then fill in real values
+python -m http.server 8000     # or any static server
+# then open http://localhost:8000
 ```
 
-### Configuration rules
+Opening `index.html` directly via `file://` also works for most things — but **not** the contact
+form, because Formspree rejects submissions from `file://` origins. Use the HTTP server (or the
+deployed site) when testing the form.
 
-- All configuration is read through the typed settings object in `config.py`. **No** scattered
-  `os.environ` reads in node or tool code.
-- Configuration is validated once at startup. A missing or malformed required value must fail fast
-  with an actionable message, not midway through a paid API call.
-- `.env` is gitignored. `.env.example` lists every variable with a description and a safe placeholder.
-- Secrets never appear in logs, traces, error messages, or committed files.
+### Run the tests locally
 
-### Required environment variables (indicative)
+Open `tests/index.html` in a browser. No install, no build. The page prints `PASS`/`FAIL` in the
+title and exposes `window.__TEST_RESULTS__` as `{ passed, failed, todo, ok }`.
 
-| Variable | Purpose | Required |
+---
+
+## 4. Code Conventions
+
+### HTML
+
+- Semantic structure: `header`, `nav`, `main`, `section`, `article`, `footer`.
+- **Relative asset paths only** (`styles.css`, `script.js`, `index.html#contact`). The site is served
+  from a subpath (`/myportfolio/`), so a leading `/` would break it.
+- Preserve the accessibility contract: skip link, `aria-label` on nav, `role="alert"` on field
+  errors, `aria-live="polite"` on the form status, `aria-expanded` on the nav toggle.
+- Every interactive control is a real `<button>` or `<a>`, reachable and operable by keyboard.
+
+### CSS
+
+- Use the custom properties in `:root` and `[data-theme="dark"]`. **Do not hard-code colours** that
+  already exist as tokens.
+- Any new UI must work in **both** themes. Test the dark theme explicitly — it is easy to forget.
+- Respect `prefers-reduced-motion`; the existing block near the end of the file neutralises animation.
+- Keep the responsive breakpoints coherent (there is a mobile nav breakpoint at 720px).
+
+### JavaScript
+
+- One IIFE, `"use strict"`, no modules, no dependencies.
+- Query the DOM defensively; if a node is missing, degrade rather than throw.
+- Wrap `localStorage` access in try/catch (private mode throws).
+- Prefer `textContent` over `innerHTML` for anything derived from user input.
+- **Do not mutate the DOM before the document is ready** — `script.js` is loaded with `defer`.
+
+### Shell / PowerShell in this repo
+
+- This environment runs PowerShell where `&&` is **not** supported. Chain with `;` and gate with
+  `if ($?) { ... }`.
+- Do not rewrite source files with PowerShell string replacement: `Get-Content -Raw` + `Set-Content`
+  mangles UTF-8 (it turned an em-dash into `â€”` during development). Use an editor tool for edits.
+
+---
+
+## 5. Architecture
+
+`script.js` is a single IIFE with six independent features. Each initialises defensively and no
+feature depends on another.
+
+| Feature | Mechanism | Notable detail |
 |---|---|---|
-| `LLM_PROVIDER` | Model provider selector | yes |
-| `LLM_MODEL` | Model identifier | yes |
-| `LLM_API_KEY` | Provider credential | yes |
-| `TRACING_ENABLED` | Emit traces | no (default `false`) |
-| `TRACING_PROJECT` | Trace grouping key | when tracing enabled |
-| `CHECKPOINT_BACKEND` | `memory` \| durable store | no (default `memory`) |
-| `MAX_STEPS` | Hard ceiling on graph steps | yes |
-| `MAX_COST_USD` | Per-run budget ceiling | no |
+| Theme toggle | `data-theme` attribute + `localStorage` | Defaults to OS `prefers-color-scheme`; storage failures are swallowed |
+| Mobile nav | `is-open` class, `aria-expanded` | Closes on link click, outside click, Escape, and resize above 720px |
+| Project filtering | `data-tags` on cards, `data-filter` on chips | Chip state is mutually exclusive via `aria-pressed` |
+| Stat counters | `data-count-to` + `data-suffix`, rAF easing | Triggered once by `IntersectionObserver` |
+| Scroll reveal | `.reveal` + `IntersectionObserver` | Falls back to immediately visible when IO is unavailable |
+| Contact form | Client validation → `fetch` POST to Formspree | Duplicate submits blocked by a `data-submitting` guard |
+
+### The state object is the DOM
+
+There is no application state module. State lives in the DOM — attributes (`data-theme`,
+`data-submitting`, `aria-invalid`), classes (`is-open`, `is-active`), and element values. This is why
+the tests drive the app through real DOM events rather than calling functions directly.
 
 ---
 
-## 5. Coding Conventions
+## 6. Contact Form & Privacy
 
-### Python
+- The form POSTs to `https://formspree.io/f/myewovev` as `FormData` with `Accept: application/json`.
+- A hidden honeypot field (`#_gotcha`) is present and **excluded from validation**. Do not "fix" it
+  by adding it to the validation loop.
+- On success the fields are cleared; on failure the status message is shown and the button restored.
+- The button's resting label is captured once into `data-resting-label`. Do **not** read it live from
+  `textContent` — that reintroduced a bug where an overlapping submit restored `"Sending…"` permanently.
 
-- Target **Python 3.11+**. Use modern typing (`X | None`, built-in generics).
-- **Type hints are mandatory** on every public function. `mypy` runs in CI.
-- Formatting and linting via **ruff**. Do not hand-format around the linter; change the config if
-  the config is wrong.
-- Prefer `dataclasses` or Pydantic models over loose dicts at module boundaries.
-- No mutable default arguments. No bare `except:`. Catch the narrowest exception you can act on.
-- Node functions should be small and single-purpose. If a node exceeds ~50 lines, it is probably
-  two nodes.
+### Privacy rules (these are hard requirements)
 
-### Async
-
-- Nodes may be sync or async, but **be consistent per workflow** unless there is a measured reason.
-- Never mix blocking I/O into an async node without offloading it to a thread.
-- All outbound network calls require an explicit timeout.
-
-### LLM interaction
-
-- Model clients come from `llm/factory.py`. Do not call provider SDKs directly from nodes.
-- Prompts live in `prompts/` as named templates. Parameterise with explicit typed inputs.
-- Request structured output via a schema (Pydantic model) rather than parsing free text with regex.
-- Record token usage and cost per node where the provider exposes it.
-
-### Tools
-
-Before adding a tool, document:
-
-1. **Contract** — name, typed parameters, typed return.
-2. **Side effects** — read-only, mutating, or externally visible.
-3. **Idempotency** — safe to retry? What makes a call repeat-safe?
-4. **Failure modes** — what it raises, and whether the agent may retry.
-5. **Cost/latency** — rough expectation, so routing can budget.
-
-Rules:
-- Tools validate their own inputs and return actionable errors the agent can reason about.
-- Tools never leak credentials or raw stack traces into their return value.
-- A tool with side effects must be explicitly idempotent or explicitly single-attempt.
+- **Never commit an email address or phone number** into `index.html`, `script.js`, or `styles.css`.
+  Both were deliberately removed so the public repo cannot be scraped for them.
+- The failure message must not include contact details either — it was previously the leak path.
+- `tests/app-misc.test.js` asserts these invariants. If you add contact markup, that test should fail;
+  that is intended, not a test to update.
+- Contact routes are: the form, the Location line, and the LinkedIn link only.
 
 ---
 
-## 6. Reliability, Safety, and Cost
+## 7. Deployment
 
-### Guardrails
-
-- Enforce `MAX_STEPS` and `MAX_COST_USD`. A run exceeding either terminates with a clear reason.
-- Validate and constrain all model-produced structured output against its schema before use.
-- Treat model output as untrusted input when it reaches a tool, a shell, a query, or a user.
-- Human-in-the-loop checkpoints are required for any irreversible or externally visible action.
-
-### Failure handling
-
-- Classify errors: **transient** (retry with backoff), **permanent** (fail the step), **policy**
-  (stop the run). Do not retry what cannot succeed.
-- Retries are bounded, jittered, and declared per node — never hidden in a global decorator.
-- Every run terminates in one of: `succeeded`, `failed`, `needs_input`, `budget_exceeded`.
-  Ambiguous terminal states are a defect.
-
-### Cost discipline
-
-- Prefer the smallest model that satisfies the quality bar for a given node.
-- Cache deterministic sub-results where safe. Never cache across differing inputs silently.
-- Log token usage per node; surface the run total at completion.
+- GitHub Pages, source = `main` branch, `/ (root)`.
+- **Every push to `main` redeploys the live site automatically.** There is no staging environment —
+  treat `main` as production.
+- CI (`.github/workflows/tests.yml`) runs the test suite on push and PR. A red run does not block the
+  Pages deploy, so **check CI after pushing to `main`**.
 
 ---
 
-## 7. Observability
+## 8. Testing
 
-Every node emits, at minimum:
+The suite is dependency-free and runs in a real browser or headlessly via jsdom in CI.
 
-- `run_id`, `thread_id`, `node`, `attempt`, `duration_ms`
-- outcome (`ok` / `error`), and the error class on failure
-- token usage and estimated cost where available
+| Command | When |
+|---|---|
+| Open `tests/index.html` | Local, any change |
+| `npm install --no-save jsdom@24 ; node tests/run.js` | CI / headless (requires Node) |
 
-Requirements:
+### What the suite covers
 
-- Traces are structured (JSON), not free-text print statements. No `print()` in `src/`.
-- Prompts and completions may be traced **only** when the project's data policy allows it; redact
-  secrets and personal data before they reach a trace sink.
-- A failed run must be reconstructable from its trace alone.
+58 tests across validation, the contact form (validation gating, unconfigured guard, success,
+failure, duplicate-submit), project filtering, theme toggle, mobile nav, footer year, and privacy
+regressions.
 
----
+### Rules
 
-## 8. Testing & Evaluation
+- **Every bug fix lands with a regression test** that fails before the fix. The submit-label bug was
+  caught this way; keep the pattern.
+- **Tests must be deterministic.** The suite was previously flaky because async work leaked between
+  tests. The harness now drains pending work between tests and waits on the actual `fetch` promises
+  (`whenFetchesSettle`) rather than guessing at timer ticks. Do not reintroduce fixed-delay waits.
+- **Stub the network.** Use `H.stubFetch(...)`; the harness restores the real `fetch` after each test.
+- **Do not weaken a test to make a run pass.** A failing test is a finding.
+- **The suite does not test rendering.** Layout, spacing and colour contrast are not covered. After a
+  CSS change, look at the page in a browser — the suite passing is not evidence the design is right.
 
-| Layer | Scope | Rules |
-|---|---|---|
-| Unit | Pure helpers, routing functions, reducers, validators | No network. Must be fast and deterministic. |
-| Integration | Graph wiring with **fake/stub models** | Assert the path taken and resulting state, not prose. |
-| Evaluation | Behavioural quality on a fixed dataset | Run on model or prompt changes; record scores over time. |
+### Known limits
 
-Rules:
-
-- No test may hit a live paid API in CI. Inject fakes through the LLM factory.
-- Snapshot tests on free-text LLM output are forbidden — they are brittle and meaningless.
-  Assert on structure, routing, and invariants instead.
-- Every bug fix lands with a regression test that fails before the fix.
-- Evals are versioned alongside prompts. A prompt change without an eval run is incomplete.
+- No visual regression testing.
+- No cross-browser testing. CI runs jsdom, which is **not** a browser: it lacks layout, and several
+  APIs are stubbed in `tests/run.js`. A jsdom pass does not prove browser behaviour.
+- The counters, scroll reveal, and any animation are effectively untested (jsdom never fires
+  `IntersectionObserver`).
 
 ---
 
 ## 9. Development Workflow
+
+```text
+1. Edit index.html / styles.css / script.js (or tests).
+2. Run the suite: open tests/index.html  → expect 58 passed / 0 failed.
+3. If CSS or layout changed, check the page in a browser (light AND dark theme).
+4. Commit; push to main.
+5. Confirm CI is green, and that Pages redeployed.
+```
+
+Definition of done:
+
+1. The test suite passes locally (58/0) and in CI.
+2. New behaviour has a test; fixed bugs have a regression test.
+3. Both themes still work; reduced-motion path still respected.
+4. No personal data (email/phone) added to the markup.
+5. `README.md` / `instructions.md` updated if commands, structure or behaviour changed.
+
+---
+
+## 10. Git Conventions
+
+- Small, focused commits with imperative subjects (`Fix submit button label restore`).
+- Commit bodies explain *why* when the change is not self-evident.
+- Never commit `.env`, credentials, or scratch files. This repo is **public**.
+- Do not commit editor/session artifacts: screenshots, temp scripts, or `tests/report.txt`
+  (generated by CI, not source).
+
+---
+
+## 11. Anti-Patterns (do not do these)
+
+- ❌ Adding a framework, bundler, or dependency to the site itself.
+- ❌ Absolute asset paths (`/styles.css`) — they break the `/myportfolio/` subpath.
+- ❌ Hard-coding a colour instead of using a theme token.
+- ❌ Publishing an email address, phone number, or any credential in the markup.
+- ❌ Reading the submit button label live from `textContent`.
+- ❌ Fixed-delay waits in tests (`setTimeout(... , 500)`); wait on a real signal instead.
+- ❌ Rewriting source files via PowerShell `Set-Content` (mangles UTF-8).
+- ❌ Treating a green jsdom run as proof the page renders correctly.
+
+---
+
+## 12. Open Questions
+
+- [ ] Add a favicon (`favicon.ico` / SVG) — currently browsers request one and 404.
+- [ ] Add Open Graph / `twitter:card` meta tags so the LinkedIn share preview looks intentional.
+- [ ] Decide whether `instructions.md` should be excluded from the published site (it is currently
+      served as plain text at `/myportfolio/instructions.md`).
+- [ ] Consider a visual smoke check (screenshot diff) — the current suite cannot catch layout breakage.
+- [ ] Consider an HTML validation step (e.g. `html-validate`) in CI.
+
+---
+
+# Appendix A — Planned Agentic Workflow Application
+
+> **Status: not implemented.** Nothing in this appendix exists in the repository yet. It records the
+> intended conventions for a separate Python project so the guidance is not lost. **Do not apply
+> these rules to the static site above.** If that project is started in this repo, move this appendix
+> into its own `instructions.md` under the new project root.
+
+**Intended stack:** Python 3.11+ · LangGraph · LangChain · Pydantic v2
+
+## A.1 Overview
+
+An agentic workflow application decomposes a user goal into steps, dispatches them to LLM-backed
+agents and tools, manages shared state across the run, and recovers from partial failure. The unit of
+work is a **graph of nodes** executed by LangGraph, with explicit state, deterministic control flow,
+and observable transitions.
+
+Principles: state is explicit; control flow is code, not vibes; every step is observable; tools are
+contracts; fail loudly in development and gracefully in production.
+
+## A.2 Architecture
+
+```
+   user goal ──▶ entry node (validate + normalize)
+                        ▼
+                 planner (goal → ordered task list)
+                        ▼
+                 router ──▶ conditional edge
+                        ├──▶ agent (LLM) ◀──▶ tools (side effects)
+                        └──▶ fallback / clarify
+                        ▼
+                 synthesizer (assemble final answer)
+                        ▼
+                 persistence (checkpoint + artifact write)
+```
+
+| Concept | Implementation | Note |
+|---|---|---|
+| Workflow | `StateGraph` in `graph/build.py` | One builder per workflow; never at import time |
+| State | `TypedDict` / Pydantic in `graph/state.py` | Fields declare their own reducer where writes are concurrent |
+| Node | `(state) -> dict` in `nodes/` | Returns only the keys it changes |
+| Conditional edge | Function in `graph/routing.py` | Must be total — every return value maps to a declared edge |
+| Tool | `@tool` callable in `tools/` | Typed args/return, documented failure modes |
+| LLM client | `llm/factory.py` | Never instantiate clients inside node bodies |
+| Prompt | Template in `prompts/` | No inline multi-line prompt strings in node code |
+
+State rules: give the state a `messages` field only if the workflow is genuinely conversational; any
+field written by concurrent branches **must** declare a reducer; track `run_id`/`thread_id`/`attempt`
+in state; model partial progress explicitly.
+
+## A.3 Repository Layout (planned)
+
+```
+src/<package>/
+├── graph/{state.py,build.py,routing.py}
+├── nodes/            # one module per node
+├── tools/            # tool implementations
+├── llm/factory.py    # client construction
+├── prompts/          # prompt templates
+├── config.py         # typed settings, validated at startup
+├── observability.py  # logging + tracing setup
+└── cli.py
+tests/{unit,integration,evals}/
+docs/{adr,runbooks}/
+```
+
+## A.4 Configuration
+
+All configuration is read through the typed settings object in `config.py` — no scattered
+`os.environ` reads in nodes or tools. Validate once at startup and fail fast with an actionable
+message. `.env` is gitignored; `.env.example` lists every variable with a safe placeholder.
+
+## A.5 Conventions
+
+- Python 3.11+, modern typing, type hints mandatory, `mypy` in CI, `ruff` for lint/format.
+- Prefer dataclasses/Pydantic over loose dicts at module boundaries. No mutable default args, no bare
+  `except`.
+- Nodes may be sync or async but be consistent per workflow; never block in an async node; every
+  outbound call needs a timeout.
+- Prompts live in `prompts/` as named templates; request structured output via a Pydantic schema
+  rather than parsing free text with regex.
+
+### Tool contracts
+
+Before adding a tool, document: **contract** (typed params/return), **side effects** (read-only,
+mutating, externally visible), **idempotency** (safe to retry? what makes it repeat-safe),
+**failure modes** (what it raises, may the agent retry), **cost/latency**. Tools validate their own
+inputs, never leak credentials or stack traces, and a side-effecting tool must be explicitly
+idempotent or explicitly single-attempt.
+
+## A.6 Reliability, Safety, Cost
+
+- Enforce `MAX_STEPS` and `MAX_COST_USD`; a run exceeding either terminates with a clear reason.
+- Validate model-produced structured output against its schema before use.
+- Treat model output as untrusted when it reaches a tool, shell, query, or user.
+- Human-in-the-loop checkpoints are required for any irreversible or externally visible action.
+- Classify errors: **transient** (retry with backoff), **permanent** (fail the step), **policy**
+  (stop the run). Do not retry what cannot succeed. Every run terminates in exactly one of
+  `succeeded`, `failed`, `needs_input`, `budget_exceeded`.
+
+## A.7 Observability
+
+Every node emits `run_id`, `thread_id`, `node`, `attempt`, `duration_ms`, outcome, and token usage
+where available. Traces are structured JSON, never `print()`. Redact secrets and personal data before
+they reach a trace sink. A failed run must be reconstructable from its trace alone.
+
+## A.8 Testing & Evaluation
+
+| Layer | Scope | Rules |
+|---|---|---|
+| Unit | Pure helpers, routing, reducers, validators | No network; fast and deterministic |
+| Integration | Graph wiring with **fake/stub models** | Assert the path taken and resulting state, not prose |
+| Evaluation | Behavioural quality on a fixed dataset | Run on model or prompt change; record scores over time |
+
+No test may hit a live paid API in CI. Snapshot tests on free-text LLM output are forbidden — assert
+on structure, routing and invariants. Every bug fix lands with a regression test. A prompt change
+without an eval run is incomplete.
+
+## A.9 Commands (once implemented)
 
 ```bash
 ruff format .            # format
@@ -265,46 +385,15 @@ ruff check . --fix       # lint
 mypy src                 # type check
 pytest tests/unit -q     # fast feedback
 pytest tests/integration -q
+pytest tests/evals -q    # on prompt or routing changes
 ```
 
-Definition of done for any change:
-
-1. Types pass; lint passes; unit and integration tests pass.
-2. New behaviour is covered by a test at the appropriate layer.
-3. Prompts or routing changed ⇒ an eval run is recorded.
-4. Observability still emits the required fields for any new node.
-5. `README.md` / `instructions.md` updated if setup, config, or architecture changed.
-6. No secrets, no debug prints, no commented-out code, no scratch files committed.
-
----
-
-## 10. Git Conventions
-
-- Small, focused commits with imperative subjects (`Add retry policy to tool node`).
-- Branch per change; do not commit directly to the default branch.
-- Never commit `.env`, credentials, trace dumps, or generated artifacts.
-- Architecture-significant decisions get an ADR in `docs/adr/`.
-
----
-
-## 11. Anti-Patterns (do not do these)
+## A.10 Anti-Patterns
 
 - ❌ Building the graph or instantiating model clients at import time.
-- ❌ Storing workflow state in module-level globals or relying on chat history as state.
+- ❌ Workflow state in module-level globals, or relying on chat history as state.
 - ❌ Inline prompt strings buried in node bodies.
-- ❌ Unbounded retries, unbounded loops, or unbounded token budgets.
+- ❌ Unbounded retries, loops, or token budgets.
 - ❌ Parsing structured model output with regex instead of a schema.
 - ❌ Swallowing exceptions to make a run "succeed".
-- ❌ Committing a prompt change without an eval run.
 - ❌ Adding a side-effecting tool without documenting idempotency.
-
----
-
-## 12. Open Questions
-
-Track unresolved decisions here rather than leaving them implicit in code.
-
-- [ ] Durable checkpoint backend choice (Postgres vs. SQLite vs. managed).
-- [ ] Trace retention window and redaction policy.
-- [ ] Eval dataset ownership and pass thresholds per workflow.
-- [ ] Multi-tenant isolation model, if the app becomes multi-user.
