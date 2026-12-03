@@ -24,8 +24,31 @@ Read the commands from the repository, never from memory or assumption:
 1. [`instructions.md`](../../../instructions.md) — §9 "Development Workflow" lists the lint,
    type-check and test commands. §8 defines the test layers.
 2. [`README.md`](../../../README.md) — setup and any manual verification steps.
+3. [`tests/`](../../../tests) — the static-site suite (see below).
 
 If those files disagree, prefer `instructions.md` and flag the discrepancy in your report.
+
+## This Repository's Test Commands
+
+This repo has two distinct test surfaces. Use whichever matches the change.
+
+| Change | How to test |
+|---|---|
+| `index.html`, `styles.css`, `script.js`, `404.html` | Browser suite: open `tests/index.html` |
+| `tests/**` | Browser suite: open `tests/index.html` |
+| CI / workflow files | `node tests/run.js` (the same suite, headless) |
+| `.md`, `.github/**` | None — documentation only |
+
+**Browser suite (no install required):** open `tests/index.html` in a browser.
+It builds a fixture DOM, loads `../script.js` unmodified, runs the suite, and
+prints `PASS`/`FAIL` in the page title plus `window.__TEST_RESULTS__`:
+`{ passed, failed, todo, ok }`. The suite covers field validation, the contact
+form submit/success/failure paths, project filtering, theme toggle, mobile nav,
+and privacy regressions (no email or phone in the DOM).
+
+**Headless (CI):** `node tests/run.js` — loads the same page in jsdom, prints a
+report, writes `tests/report.txt`, and exits non-zero when anything fails.
+Requires `npm install --no-save jsdom@24` first.
 
 ## Procedure
 
@@ -52,7 +75,9 @@ guessing.
 | `prompts/**` | eval run — `pytest tests/evals -q` (required by `instructions.md` §9) |
 | `tests/**` | run the changed test file first, then its whole layer |
 | `pyproject.toml` | full suite for every layer |
-| `index.html`, `styles.css`, `script.js`, `404.html` | no automated tests — manual browser verification only |
+| `index.html`, `styles.css`, `script.js`, `404.html` | browser suite — `tests/index.html` |
+| `tests/**` | browser suite — `tests/index.html` |
+| `.github/workflows/**` | `node tests/run.js` after `npm install --no-save jsdom@24` |
 | `README.md`, `instructions.md`, `docs/**` | none — documentation only |
 
 Prefer the **narrowest** relevant check first. Escalate to a wider layer only when the narrow run
@@ -143,17 +168,22 @@ These are the point of the skill. Violating them makes the report worthless:
 
 ## Notes for This Repository
 
-This repository currently contains a **static site** (`index.html`, `styles.css`, `script.js`,
-`404.html`) and no test tooling: there is no `pyproject.toml`, no `tests/` directory, and no CI
-workflow. [`instructions.md`](../../../instructions.md) documents the commands for a Python
-LangGraph/LangChain application that is specified but not yet present here.
+This repository contains a **static site** (`index.html`, `styles.css`, `script.js`,
+`404.html`) plus a **dependency-free browser test suite** under `tests/`. There is no
+`pyproject.toml`, no `tests/`-as-pytest directory, and no Node package.json — the
+suite is plain JavaScript loaded in a browser. [`instructions.md`](../../../instructions.md)
+additionally documents commands for a Python LangGraph/LangChain application that is
+specified but not yet present here; those remain not-run in this repo.
 
-Consequences when testing a change in this repository:
+Consequences when testing a change here:
 
-- A change to the static site has **no automated tests**. Verify it manually in a browser —
-  load the page, exercise the change (theme toggle, filters, form validation, responsive layout) —
-  and report it as *manually verified*, not *tested*.
-- The `pytest`, `ruff`, `mypy` and `node`/`npm` commands are **not installed** on this machine.
+- Static-site changes **do** have automated coverage. Run `tests/index.html` and report the
+  real pass/fail counts. Do not describe it as "manually verified" when the suite ran.
+- The suite is deterministic (58 tests). If a run is flaky, that is a bug worth reporting,
+  not a reason to re-run until green.
+- `pytest`, `ruff`, `mypy` and a system `python` are **not installed** on this machine.
   Report them as not run with that reason rather than failing on them.
-- `README.md` documents `python -m http.server 8000` for local preview. That serves the site for
-  manual checking; it is not a test.
+- `node` is **not installed** on this machine either, so `node tests/run.js` only runs in CI.
+  Locally, use the browser suite.
+- `README.md` documents `python -m http.server 8000` for local preview — that serves the
+  site for manual checking; it is not a test.

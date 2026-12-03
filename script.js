@@ -296,6 +296,10 @@
     form.addEventListener("submit", function (event) {
       event.preventDefault();
 
+      // Guard against duplicate in-flight submissions (e.g. Enter pressed twice).
+      // Disabling the button alone does not block implicit submission.
+      if (form.dataset.submitting === "true") return;
+
       let firstInvalid = null;
       fields.forEach(function (input) {
         const message = validateField(input);
@@ -322,8 +326,15 @@
       }
 
       const name = form.elements.name.value.trim();
-      const originalLabel = submitButton ? submitButton.textContent : "";
 
+      // Capture the resting label once, so restoring it can never pick up the
+      // transient "Sending…" text if submissions ever overlap.
+      if (submitButton && !submitButton.dataset.restingLabel) {
+        submitButton.dataset.restingLabel = submitButton.textContent.trim();
+      }
+      const originalLabel = submitButton ? submitButton.dataset.restingLabel : "";
+
+      form.dataset.submitting = "true";
       if (submitButton) {
         submitButton.disabled = true;
         submitButton.textContent = "Sending\u2026";
@@ -357,6 +368,7 @@
           }
         })
         .finally(function () {
+          form.dataset.submitting = "false";
           if (submitButton) {
             submitButton.disabled = false;
             submitButton.textContent = originalLabel;

@@ -1,6 +1,6 @@
 ---
 name: Reviewer
-description: Review code for incorrect behavior and missing tests without editing files
+description: Review code for incorrect behavior and missing tests without editing files. Use when: reviewing a diff, PR or changed files, checking for bugs or unhandled errors, verifying test coverage, or validating before a merge.
 tools: ['read', 'search']
 ---
 Review the code supplied in the request. Read related code and tests

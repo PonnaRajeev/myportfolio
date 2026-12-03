@@ -1,0 +1,47 @@
+name: Tests
+
+# Runs the portfolio test suite on every push and pull request.
+#
+# The suite is a dependency-free browser harness (tests/index.html) rather than
+# a Node/pytest project: this repository deliberately has no build step and no
+# package manager. GitHub's runner has Node available, so we use jsdom to load
+# the harness headlessly and fail the job when any assertion fails.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run test suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install jsdom
+        run: npm install --no-save jsdom@24
+
+      - name: Run test suite
+        run: node tests/run.js
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: tests/report.txt
+          if-no-files-found: ignore
+          retention-days: 7
