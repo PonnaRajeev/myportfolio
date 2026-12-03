@@ -85,7 +85,10 @@ async function main() {
     runScripts: "dangerously",
     resources: "usable",
     pretendToBeVisual: true,
-    url: "https://example.test/tests/index.html",
+    // No `url` override: JSDOM.fromFile already sets a file:// URL, so the
+    // relative <script src> paths (../script.js, fixtures/..., *.test.js) resolve
+    // to the real local files. Overriding it made those resolve as network URLs
+    // that fail to load, which left the suite permanently "Running..." .
     virtualConsole,
     beforeParse: installShims
   });

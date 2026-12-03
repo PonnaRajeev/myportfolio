@@ -197,6 +197,26 @@
   function run() {
     var totals = { passed: 0, failed: 0, todo: 0 };
     var chain = Promise.resolve();
+    var TEST_TIMEOUT_MS = 5000;
+
+    function withTimeout(promise, name) {
+      var timer;
+      var timeout = new Promise(function (_resolve, reject) {
+        timer = setTimeout(function () {
+          reject(new Error('Test "' + name + '" timed out after ' + TEST_TIMEOUT_MS + "ms"));
+        }, TEST_TIMEOUT_MS);
+      });
+      return Promise.race([promise, timeout]).then(
+        function (value) {
+          clearTimeout(timer);
+          return value;
+        },
+        function (error) {
+          clearTimeout(timer);
+          throw error;
+        }
+      );
+    }
 
     suites.forEach(function (suite) {
       var results = [];
@@ -205,8 +225,9 @@
       suite.tests.forEach(function (test) {
         queue = queue.then(function () {
           var record = { name: test.name, status: "passed", message: "" };
+          document.title = "RUN " + suite.name + " :: " + test.name;
 
-          return Promise.resolve()
+          var work = Promise.resolve()
             .then(function () {
               // Drain anything left pending by the previous test before starting.
               return settle();
@@ -230,7 +251,9 @@
             .then(function () {
               // Always let pending async work settle before the next test.
               return settle();
-            })
+            });
+
+          return withTimeout(work, test.name)
             .then(function () {
               totals.passed += 1;
             })
