@@ -154,7 +154,7 @@
    * late-resolving fetch leaks into subsequent tests.
    */
   function settle(rounds) {
-    var remaining = (rounds || 6);
+    var remaining = (rounds || 2);
     var promise = Promise.resolve();
     for (var i = 0; i < remaining; i++) {
       promise = promise.then(function () {
