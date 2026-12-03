@@ -21,7 +21,7 @@ Do **not** use this to author new tests. Use it to select, execute, and report.
 
 Read the commands from the repository, never from memory or assumption:
 
-1. [`instructions.md`](../../../instructions.md) — §8 "Testing" and §9 "Development Workflow" define
+1. [`instructions.md`](../../instructions.md) — §8 "Testing" and §9 "Development Workflow" define
    the test surfaces, the rules, and the known limits.
 2. [`README.md`](../../../README.md) — setup, features and deployment.
 3. [`tests/`](../../../tests) — the suite itself, including the harness and runner.
@@ -194,7 +194,7 @@ Consequences when testing a change here:
 - Neither `node` nor a system `python` is guaranteed on this machine. If `node` is missing, report the
   headless run as **not run (node not installed)** and use the browser suite.
 - `pytest`, `ruff` and `mypy` do not apply to this repo. Mention them only if asked why they are
-  absent — they belong to the planned Python project in `instructions.md` Appendix A, not here.
+  absent — they belong to the planned Python project in `.github/instructions.md` Appendix A, not here.
 - `README.md` documents `python -m http.server 8000` for local preview. That serves the site for
   manual checking; it is **not** a test.
 - Local preview matters for one case the suite cannot cover: the contact form only works over

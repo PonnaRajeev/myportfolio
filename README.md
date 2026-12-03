@@ -18,7 +18,7 @@ summary, technical skills, production platform projects, achievements, and a con
 | `script.js` | Theme toggle, mobile nav, project filtering, counters, scroll reveal, form validation |
 | `404.html` | Custom not-found page |
 | `tests/` | Dependency-free browser test suite (58 tests) plus a headless jsdom runner |
-| `instructions.md` | Contributor and AI-agent working instructions |
+| `.github/instructions.md` | Contributor and AI-agent working instructions (not published) |
 | `.github/` | CI workflow, review agent, and the `test-changes` skill |
 
 No build step, no dependencies, no framework. Open `index.html` directly or serve the folder.

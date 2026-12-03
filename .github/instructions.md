@@ -40,7 +40,6 @@ myportfolio/
 ├── script.js                     # Behaviour (single IIFE, no modules)
 ├── 404.html                      # Custom not-found page
 ├── README.md                     # Human-facing overview
-├── instructions.md               # This file
 ├── tests/
 │   ├── index.html                # Browser test runner — open this to run the suite
 │   ├── harness.js                # Assertions, fetch stubbing, timeouts, runner
@@ -52,10 +51,15 @@ myportfolio/
 │   ├── filter-projects.test.js
 │   └── app-misc.test.js
 └── .github/
+    ├── instructions.md           # This file (deliberately not published — see §7)
     ├── workflows/tests.yml       # CI: runs the suite on push/PR
     ├── agents/reviewer.agent.md  # Read-only review agent
     └── skills/test-changes/      # Skill: select and run the relevant tests
 ```
+
+> **Note:** this file lives under `.github/` on purpose. GitHub Pages does **not** publish dotfile
+> directories, so it stays in the repository without being served at
+> `https://ponnarajeev.github.io/myportfolio/instructions.md`. Keep it there.
 
 ---
 
@@ -167,6 +171,24 @@ the tests drive the app through real DOM events rather than calling functions di
 - CI (`.github/workflows/tests.yml`) runs the test suite on push and PR. A red run does not block the
   Pages deploy, so **check CI after pushing to `main`**.
 
+### What Pages publishes (verified on the live site)
+
+Pages serves the repository root, but **skips dotfile directories**. Confirmed by request:
+
+| Path | Live status |
+|---|---|
+| `/myportfolio/` | 200 |
+| `/myportfolio/instructions.md` | 404 (moved under `.github/`) |
+| `/myportfolio/.github/**` | 404 — never published |
+| `/myportfolio/README.md` | **200 — published** |
+| `/myportfolio/tests/**` | **200 — published** |
+
+Two consequences:
+
+- Keep this file under `.github/`. Moving it back to the root would publish it again.
+- `README.md` and the whole `tests/` directory **are** publicly readable. That is fine today (no
+  secrets), but do not put credentials, internal hostnames, or personal data in either. See §6.
+
 ---
 
 ## 8. Testing
@@ -222,7 +244,7 @@ Definition of done:
 2. New behaviour has a test; fixed bugs have a regression test.
 3. Both themes still work; reduced-motion path still respected.
 4. No personal data (email/phone) added to the markup.
-5. `README.md` / `instructions.md` updated if commands, structure or behaviour changed.
+5. `.github/instructions.md` / `README.md` updated if commands, structure or behaviour changed.
 
 ---
 
@@ -251,10 +273,15 @@ Definition of done:
 
 ## 12. Open Questions
 
+- [x] Keep `instructions.md` off the published site — **done**: moved to `.github/instructions.md`,
+      which Pages does not serve (dotfile directories are skipped). Re-verify with
+      `curl -o /dev/null -w "%{http_code}" https://ponnarajeev.github.io/myportfolio/instructions.md`
+      if it is ever moved back.
+- [ ] Decide whether `README.md` and `tests/**` should stay publicly served. Both are live today; move
+      them under a dotfile directory if that changes, and note that `tests/index.html` is the documented
+      way to run the suite locally, so it would need its paths updated.
 - [ ] Add a favicon (`favicon.ico` / SVG) — currently browsers request one and 404.
 - [ ] Add Open Graph / `twitter:card` meta tags so the LinkedIn share preview looks intentional.
-- [ ] Decide whether `instructions.md` should be excluded from the published site (it is currently
-      served as plain text at `/myportfolio/instructions.md`).
 - [ ] Consider a visual smoke check (screenshot diff) — the current suite cannot catch layout breakage.
 - [ ] Consider an HTML validation step (e.g. `html-validate`) in CI.
 
@@ -266,7 +293,6 @@ Definition of done:
 > intended conventions for a separate Python project so the guidance is not lost. **Do not apply
 > these rules to the static site above.** If that project is started in this repo, move this appendix
 > into its own `instructions.md` under the new project root.
-
 **Intended stack:** Python 3.11+ · LangGraph · LangChain · Pydantic v2
 
 ## A.1 Overview
