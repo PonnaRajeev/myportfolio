@@ -17,9 +17,10 @@ summary, technical skills, production platform projects, achievements, and a con
 | `styles.css` | Design tokens, light/dark theming, responsive layout |
 | `script.js` | Theme toggle, mobile nav, project filtering, counters, scroll reveal, form validation |
 | `404.html` | Custom not-found page |
+| `specs/` | Specifications (spec-driven development) — convention, templates, worked example |
 | `tests/` | Dependency-free browser test suite (58 tests) plus a headless jsdom runner |
 | `.github/instructions.md` | Contributor and AI-agent working instructions (not published) |
-| `.github/` | CI workflow, review agent, and the `test-changes` skill |
+| `.github/` | CI workflow, review agent, SDD prompts, PR/issue templates, and the `test-changes` skill |
 
 No build step, no dependencies, no framework. Open `index.html` directly or serve the folder.
 
@@ -33,6 +34,15 @@ No build step, no dependencies, no framework. Open `index.html` directly or serv
 - **Accessibility** — skip link, semantic landmarks, focus-visible rings, ARIA live regions
 - **Responsive** — mobile navigation and fluid grids down to small screens
 - **Reduced motion** — animations disabled when the OS requests it
+
+## Spec-driven development
+
+Behavioural changes are specified in [`specs/`](specs/) before implementation: a `spec.md`
+(requirements + testable acceptance criteria + traceability), a `plan.md`, and a `tasks.md`. Run
+`/specify`, `/plan`, `/tasks`, or read [`specs/README.md`](specs/README.md) for the convention.
+[`specs/001-contact-form/`](specs/001-contact-form/) is a worked example traced to the existing tests.
+
+Small, non-behavioural edits do not need a spec.
 
 ## Contact form
 

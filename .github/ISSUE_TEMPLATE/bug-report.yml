@@ -1,0 +1,63 @@
+name: Bug report
+description: Report incorrect behaviour in the site. A fix lands with a regression test and a spec update.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every bug fix lands with a regression test that fails before the fix, and updates the
+        relevant spec in `specs/` — see `.github/instructions.md` §8 and §13.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the incorrect behaviour.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: The correct behaviour. Which acceptance criterion does this violate, if known?
+      placeholder: It should ... (spec `specs/NNN-<slug>` / `AC-00N`)
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Markup / content (index.html)
+        - Styling / theming (styles.css)
+        - Behaviour (script.js)
+        - Contact form
+        - Tests / CI
+        - Specs / docs
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirms
+    attributes:
+      label: Confirmation
+      options:
+        - label: This is a genuine bug, not a test to weaken (a failing test is a finding).
+          required: true
+        - label: I have not included an email address, phone number, or credential in this report.
+          required: true

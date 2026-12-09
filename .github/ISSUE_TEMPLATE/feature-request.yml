@@ -1,0 +1,68 @@
+name: Feature / change request
+description: Propose a behavioural change. Becomes a spec before any code is written.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Behavioural changes are specified before they are implemented — see
+        `.github/instructions.md` §13 and `specs/README.md`. Fill in the goal and the
+        acceptance criteria; a spec directory is created from this during `/specify`.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should change, and why? Who benefits?
+      placeholder: Visitors should be able to ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-goals
+      description: What is explicitly out of scope?
+      placeholder: This does not include ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: |
+        Testable, in Given / When / Then form. One per line. These become AC-NNN ids in the spec.
+      placeholder: |
+        - Given ..., when ..., then ...
+        - Given ..., when ..., then ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the site does this touch?
+      options:
+        - Markup / content (index.html)
+        - Styling / theming (styles.css)
+        - Behaviour (script.js)
+        - Contact form
+        - Tests / CI
+        - Specs / docs
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirms
+    attributes:
+      label: Confirmation
+      options:
+        - label: This is a behavioural change and needs a spec (not a trivial edit).
+        - label: This respects the privacy rule — no email address or phone number is introduced.
+          required: true
+        - label: This does not require a new dependency, framework, or build step.
+          required: true

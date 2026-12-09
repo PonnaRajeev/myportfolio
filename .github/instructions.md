@@ -40,6 +40,10 @@ myportfolio/
 ├── script.js                     # Behaviour (single IIFE, no modules)
 ├── 404.html                      # Custom not-found page
 ├── README.md                     # Human-facing overview
+├── specs/                        # Specifications (spec-driven development) — see §13
+│   ├── README.md                 # The SDD convention
+│   ├── templates/                # spec.md · plan.md · tasks.md
+│   └── 001-contact-form/         # Retro-fitted worked example
 ├── tests/
 │   ├── index.html                # Browser test runner — open this to run the suite
 │   ├── harness.js                # Assertions, fetch stubbing, timeouts, runner
@@ -52,9 +56,12 @@ myportfolio/
 │   └── app-misc.test.js
 └── .github/
     ├── instructions.md           # This file (deliberately not published — see §7)
+    ├── copilot-instructions.md   # Universal baseline for AI agents
     ├── workflows/tests.yml       # CI: runs the suite on push/PR
     ├── agents/reviewer.agent.md  # Read-only review agent
-    └── skills/test-changes/      # Skill: select and run the relevant tests
+    ├── skills/test-changes/      # Skill: select and run the relevant tests
+    ├── prompts/specify|plan|tasks.prompt.md  # SDD workflow prompts — see §13
+    └── ISSUE_TEMPLATE/ · PULL_REQUEST_TEMPLATE.md  # Spec-linked templates
 ```
 
 > **Note:** this file lives under `.github/` on purpose. GitHub Pages does **not** publish dotfile
@@ -231,20 +238,23 @@ regressions.
 ## 9. Development Workflow
 
 ```text
-1. Edit index.html / styles.css / script.js (or tests).
-2. Run the suite: open tests/index.html  → expect 58 passed / 0 failed.
-3. If CSS or layout changed, check the page in a browser (light AND dark theme).
-4. Commit; push to main.
-5. Confirm CI is green, and that Pages redeployed.
+1. Behavioural change? Write/update the spec first: specs/NNN-<slug>/spec.md, get it reviewed.
+   Then plan.md, then tasks.md. Skip this only for trivial non-behavioural edits. See §13.
+2. Edit index.html / styles.css / script.js (or tests) following the plan/tasks.
+3. Run the suite: open tests/index.html  → expect 58 passed / 0 failed.
+4. If CSS or layout changed, check the page in a browser (light AND dark theme).
+5. Commit; push to main.
+6. Confirm CI is green, and that Pages redeployed.
 ```
 
 Definition of done:
 
 1. The test suite passes locally (58/0) and in CI.
 2. New behaviour has a test; fixed bugs have a regression test.
-3. Both themes still work; reduced-motion path still respected.
-4. No personal data (email/phone) added to the markup.
-5. `.github/instructions.md` / `README.md` updated if commands, structure or behaviour changed.
+3. Every acceptance criterion in the spec is `Implemented` or `Verified`, with evidence in §8.
+4. Both themes still work; reduced-motion path still respected.
+5. No personal data (email/phone) added to the markup.
+6. `.github/instructions.md` / `README.md` updated if commands, structure or behaviour changed.
 
 ---
 
@@ -268,6 +278,8 @@ Definition of done:
 - ❌ Fixed-delay waits in tests (`setTimeout(... , 500)`); wait on a real signal instead.
 - ❌ Rewriting source files via PowerShell `Set-Content` (mangles UTF-8).
 - ❌ Treating a green jsdom run as proof the page renders correctly.
+- ❌ Shipping a behavioural change without updating its spec in `specs/` (§13).
+- ❌ Weakening a test to make a run pass — a failing test is a finding.
 
 ---
 
@@ -284,6 +296,43 @@ Definition of done:
 - [ ] Add Open Graph / `twitter:card` meta tags so the LinkedIn share preview looks intentional.
 - [ ] Consider a visual smoke check (screenshot diff) — the current suite cannot catch layout breakage.
 - [ ] Consider an HTML validation step (e.g. `html-validate`) in CI.
+- [ ] Add `develop` to the CI workflow triggers — [`tests.yml`](workflows/tests.yml) currently runs
+      only on `main`/PR-to-`main`, so spec/implementation drift on `develop` is invisible until the
+      PR. (See §13.)
+
+---
+
+## 13. Spec-Driven Development
+
+Behaviour is specified in `specs/` **before** it is implemented. The full convention lives in
+[`specs/README.md`](../specs/README.md); this section is the summary.
+
+**Three steps, three files, one directory per feature:**
+
+```text
+specs/NNN-<slug>/
+├── spec.md   # what/why: requirements (FR/NFR) + testable acceptance criteria (AC) + traceability
+├── plan.md   # how: approach, affected files, decisions, risks, test strategy
+└── tasks.md  # order: checkable tasks, each referencing the requirements it advances
+```
+
+Run the matching prompt to produce each file, or copy the templates in
+[`specs/templates/`](../specs/templates): [`/specify`](prompts/specify.prompt.md) →
+[`/plan`](prompts/plan.prompt.md) → [`/tasks`](prompts/tasks.prompt.md).
+
+**Rules**
+
+- A **behavioural** change needs a spec. Trivial edits (copy, a colour token) do not. When unsure,
+  write the spec.
+- Ids are stable and never reused: `FR-`/`NFR-`/`AC-`/`T-`.
+- Every acceptance criterion traces to a named test, or to a **manual check** for what the suite
+  cannot cover (layout, both themes, reduced motion) — see §8.
+- Ids alone are not a spec: keep the traceability table in `spec.md` §8 current.
+- Never delete a requirement to make a change fit — mark it `Removed` and update the spec.
+- The privacy rule (§6) is a non-functional requirement for every feature that touches markup.
+
+**Worked example:** [`specs/001-contact-form/`](../specs/001-contact-form) retro-fits the contact
+form and traces every criterion to a real test.
 
 ---
 
