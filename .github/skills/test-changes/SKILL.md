@@ -21,11 +21,13 @@ Do **not** use this to author new tests. Use it to select, execute, and report.
 
 Read the commands from the repository, never from memory or assumption:
 
-1. [`instructions.md`](../../instructions.md) — §8 "Testing" and §9 "Development Workflow" define
-   the test surfaces, the rules, and the known limits.
+1. [`instructions.md`](../../instructions.md) — §8 "Testing", §9 "Development Workflow" and §13
+   "Spec-Driven Development" define the test surfaces, the rules, and the known limits.
 2. [`README.md`](../../../README.md) — setup, features and deployment.
 3. [`tests/`](../../../tests) — the suite itself, including the harness and runner.
 4. [`.github/workflows/tests.yml`](../../workflows/tests.yml) — the exact CI invocation.
+5. [`specs/`](../../../specs) — when a change has a spec, check that each acceptance criterion it
+   claims is actually covered, and say which criteria a test does **not** cover.
 
 If those files disagree, prefer `instructions.md` and flag the discrepancy in your report.
 
@@ -38,7 +40,7 @@ Two surfaces; pick the one matching the change. Neither requires a build step.
 | `index.html`, `styles.css`, `script.js`, `404.html` | Browser suite: open `tests/index.html` |
 | `tests/**` | Browser suite: open `tests/index.html` |
 | `.github/workflows/**` | `npm install --no-save jsdom@24` then `node tests/run.js` |
-| `README.md`, `instructions.md`, `.github/agents/**`, `.github/skills/**` | None — documentation/config only |
+| `README.md`, `instructions.md`, `specs/**`, `.github/agents/**`, `.github/skills/**`, `.github/prompts/**`, `.github/*TEMPLATE*` | None — documentation/config only |
 
 **Browser suite (no install required):** open `tests/index.html`. It builds a fixture DOM, loads
 `../script.js` unmodified, and drives the real app through DOM events. The page reports `PASS`/`FAIL`

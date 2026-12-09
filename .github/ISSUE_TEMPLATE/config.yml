@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Working instructions
+    url: https://github.com/PonnaRajeev/myportfolio/blob/main/.github/instructions.md
+    about: Conventions, testing, deployment, and the spec-driven workflow (§13).
