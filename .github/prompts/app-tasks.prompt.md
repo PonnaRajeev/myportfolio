@@ -1,5 +1,5 @@
 ---
-name: "tasks"
+name: "app-tasks"
 description: "Use after the plan to break the work into ordered, traceable tasks in tasks.md, then implement in that order. Spec-driven development step 3 of 3."
 argumentHint: "[spec id, e.g. 002-project-filtering]"
 ---

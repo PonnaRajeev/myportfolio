@@ -58,9 +58,11 @@ myportfolio/
     ├── instructions.md           # This file (deliberately not published — see §7)
     ├── copilot-instructions.md   # Universal baseline for AI agents
     ├── workflows/tests.yml       # CI: runs the suite on push/PR
-    ├── agents/reviewer.agent.md  # Read-only review agent
+    ├── agents/app-plan-review.agent.md  # Read-only review agent
+    ├── agents/app-review-fix.agent.md  # Resolves review findings in the SDD artifacts
     ├── skills/test-changes/      # Skill: select and run the relevant tests
-    ├── prompts/specify|plan|tasks.prompt.md  # SDD workflow prompts — see §13
+    ├── prompts/specify|app-plan|app-tasks|app-review-fix|app-implement.prompt.md  # SDD workflow prompts — see §13
+    ├── skills/app-plan|app-tasks|app-plan-review|app-review-fix|app-implement/SKILL.md  # Copilot-harness SDD commands
     └── ISSUE_TEMPLATE/ · PULL_REQUEST_TEMPLATE.md  # Spec-linked templates
 ```
 
@@ -316,9 +318,13 @@ specs/NNN-<slug>/
 └── tasks.md  # order: checkable tasks, each referencing the requirements it advances
 ```
 
-Run the matching prompt to produce each file, or copy the templates in
-[`specs/templates/`](../specs/templates): [`/specify`](prompts/specify.prompt.md) →
-[`/plan`](prompts/plan.prompt.md) → [`/tasks`](prompts/tasks.prompt.md).
+Run the matching prompts to produce the planning files, resolve the review findings, then implement
+the tasks:
+[`/specify`](prompts/specify.prompt.md) → `/app-plan` → `/app-tasks` → `/app-plan-review` →
+`/app-review-fix` → `/app-implement`. The latter four are workspace skills for Copilot-harness slash
+commands (plus the Local-harness prompt files); `/app-plan-review` reports findings and `/app-review-fix`
+resolves them in the planning artifacts.
+The templates in [`specs/templates/`](../specs/templates) can also be used directly.
 
 **Rules**
 

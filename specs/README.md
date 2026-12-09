@@ -46,24 +46,33 @@ feature is proposed; never renumber or reuse an id after it is referenced.
 ## 3. Workflow
 
 ```
-idea ──▶ /specify ──▶ spec.md ──▶ /plan ──▶ plan.md ──▶ /tasks ──▶ tasks.md ──▶ implement ──▶ verify
-         (what/why)             (how)                (order)                   (code)      (tests)
+idea ──▶ /specify ──▶ spec.md ──▶ /app-plan ──▶ plan.md ──▶ /app-tasks ──▶ tasks.md ──▶ /app-plan-review ──▶ /app-review-fix ──▶ /app-implement ──▶ verify
+         (what/why)             (how)                (order)                    (quality gate)      (resolve findings)    (code)          (tests)
 ```
 
 1. **Specify** — run the [`/specify`](../.github/prompts/specify.prompt.md) prompt (or copy
    [templates/spec.md](templates/spec.md)) to capture goals, requirements and acceptance criteria.
    Get the spec reviewed before writing code.
-2. **Plan** — run [`/plan`](../.github/prompts/plan.prompt.md) (or copy
+2. **Plan** — run the `/app-plan` workspace skill (or copy
    [templates/plan.md](templates/plan.md)) to record the technical approach and the files affected.
-3. **Tasks** — run [`/tasks`](../.github/prompts/tasks.prompt.md) (or copy
+3. **Tasks** — run the `/app-tasks` workspace skill (or copy
    [templates/tasks.md](templates/tasks.md)) to break the plan into ordered, traceable work items.
-4. **Implement** — make the change. Keep the spec's requirement ids in the code/tests where they
-   help.
-5. **Verify** — run the suite per [§8 of the working instructions](../.github/instructions.md) and
+4. **Plan review** — run the `/app-plan-review` workspace skill with the spec id.
+   It reviews the spec, plan, and tasks without editing them and reports actionable findings.
+5. **Resolve review findings** — run the `/app-review-fix` workspace skill with the spec id. It
+   triages the findings and edits the spec, plan, and tasks to fix them, preserving ids, scope, and
+   traceability. It does not touch implementation code. Record any owner decision as an open question.
+6. **Implement** — run the `/app-implement` workspace skill with the spec id to
+   execute the ordered tasks, update their checkboxes, and keep acceptance-criterion statuses
+   evidence-based.
+7. **Verify** — run the suite per [§8 of the working instructions](../.github/instructions.md) and
    update the status of each acceptance criterion in `spec.md` to `Verified` with evidence.
 
 Small changes (a copy tweak, a colour token) do not need a spec. **Behavioural changes do.** When in
 doubt, write the spec — it is cheap and it is the point of the process.
+
+The `.prompt.md` counterparts are retained for Local-harness users; use the workspace skills for
+Copilot-harness slash commands.
 
 ## 4. Requirement and criterion ids
 

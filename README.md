@@ -38,8 +38,12 @@ No build step, no dependencies, no framework. Open `index.html` directly or serv
 ## Spec-driven development
 
 Behavioural changes are specified in [`specs/`](specs/) before implementation: a `spec.md`
-(requirements + testable acceptance criteria + traceability), a `plan.md`, and a `tasks.md`. Run
-`/specify`, `/plan`, `/tasks`, or read [`specs/README.md`](specs/README.md) for the convention.
+(requirements + testable acceptance criteria + traceability), a `plan.md`, and a `tasks.md`.
+Use workspace skills `/app-plan`, `/app-tasks`, `/app-plan-review`, `/app-review-fix`, and
+`/app-implement`, or read
+[`specs/README.md`](specs/README.md) for the workflow. These skills are available as slash commands
+in the Copilot harness. After `/app-plan-review` reports findings, `/app-review-fix` resolves them in
+the spec, plan, and tasks before implementation starts.
 [`specs/001-contact-form/`](specs/001-contact-form/) is a worked example traced to the existing tests.
 
 Small, non-behavioural edits do not need a spec.
