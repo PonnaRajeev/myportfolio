@@ -90,7 +90,24 @@ CI runs the suite on every push and pull request (`.github/workflows/tests.yml`)
 
 ## Deployment
 
-Hosted on GitHub Pages from the `main` branch root. Any push to `main` redeploys automatically.
+The portfolio uses an additive **dual-hosting** model:
+
+1. **GitHub Pages (Primary):** Hosted from the `main` branch root. Any push to `main` redeploys automatically.
+   URL: `https://ponnarajeev.github.io/myportfolio/`
+2. **Azure Static Web Apps (Secondary):** Hosted on the Azure Free tier at the default SWA hostname over HTTPS.
+
+### Azure Static Web Apps Architecture & Operations
+
+- **Infrastructure Provisioning:** An adapted ARM template (`infra/azure/static-web-apps/template.json`) provisions a standalone Free-tier `Microsoft.Web/staticSites` resource without repository linking or PAT requirements. Provisioned via manually dispatched workflow (`.github/workflows/azure-static-web-apps-provision.yml`) using GitHub Actions OIDC federation.
+- **Content Deployment:** Continuous delivery is integrated directly into `.github/workflows/tests.yml`. Content is deployed to Azure SWA only after the test suite passes.
+  - Production deployments trigger on push to `main` or manual dispatch on `main`.
+  - Preview deployments trigger for same-repository pull requests after tests pass; preview environments are automatically closed when the PR is closed.
+  - Fork pull requests execute CI tests only and never receive deployment credentials.
+- **Secret & Readiness Governance:**
+  - Deployment uses the `AZURE_STATIC_WEB_APPS_API_TOKEN` secret scoped strictly to the protected `production` GitHub Actions environment.
+  - Deploy jobs are gated by the `SWA_DEPLOY_READY` repository variable (`true`). If disabled or unset, deployment jobs are skipped without failing CI.
+- **Bot-Authored PR Workflow:** Implementation changes are submitted via pull request; CI must pass and review is required before merging into `main`. Production deployment occurs only after merge.
+- **Rollback & Co-hosting Reversibility:** GitHub Pages remains fully operational throughout. Removing Azure workflows or `staticwebapp.config.json` removes the Azure deployment path without affecting Pages. Deleting the provisioned Azure resource is a separate operator action in Azure.
 
 ```bash
 git add .
@@ -100,4 +117,5 @@ git push
 
 ## Prerequisites
 
-None. No package manager, no build tooling, no environment variables.
+- **Local preview:** None. No package manager, no build tooling, no environment variables.
+- **Azure Deployment (Optional/Operator):** Azure resource group, Entra ID OIDC federated identity, and the `AZURE_STATIC_WEB_APPS_API_TOKEN` environment secret.

@@ -95,6 +95,7 @@ GitHub Pages keeps serving throughout; retiring it is out of scope.
 | FR-019 | ARM parameters and workflow configuration SHALL not hardcode a subscription ID, tenant ID, client ID, credential, or deployment token. Azure identity identifiers and resource-group settings SHALL be injected through GitHub environment configuration. | Must |
 | FR-020 | Implementation changes SHALL be submitted as a bot-authored pull request targeting `main`; CI SHALL pass before merge, and production CD SHALL NOT run before that PR is merged. | Must |
 | FR-021 | Production and preview deployment jobs SHALL skip without failure until the non-secret `SWA_DEPLOY_READY` GitHub Actions variable is enabled after resource provisioning and token setup. Once enabled, a manual dispatch on `main` SHALL run CI before the first production deploy. | Must |
+| FR-022 | The repository SHALL delete any pre-existing Azure-generated deployment workflow (`.github/workflows/azure-static-web-apps-*.yml`) and the matching plain repository secret; all SWA deployment logic SHALL reside exclusively in `tests.yml` under a protected environment secret. | Must |
 
 ## 6. Non-functional requirements
 
@@ -125,25 +126,26 @@ remote host.
 | AC-002 | the site is deployed | `index.html` is fetched and its assets requested | `styles.css` and `script.js` resolve with HTTP `200` (no `404`) | Pending |
 | AC-003 | the site is deployed | an unknown path (e.g. `/no-such-page`) is requested | the response status is `404` and the body is the custom `404.html` | Pending |
 | AC-004 | the site is deployed | the contact form is submitted from the Azure origin | Formspree accepts it and a success state is shown | Pending |
-| AC-005 | the repository and workflow | they are inspected | no token/credential/secret is committed and top-level `permissions` is least-privilege | Pending |
-| AC-006 | a failing test suite | the test job runs | production and preview deployment jobs do not run, and the failed run is visible in GitHub Actions | Pending |
-| AC-007 | the deploy workflow | its actions are inspected | each `uses:` is pinned to a full-length commit SHA | Pending |
+| AC-005 | the repository and workflow | they are inspected | no token/credential/secret is committed and top-level `permissions` is least-privilege | Implemented |
+| AC-006 | a failing test suite | the test job runs | production and preview deployment jobs do not run, and the failed run is visible in GitHub Actions | Implemented |
+| AC-007 | the deploy workflow | its actions are inspected | each `uses:` is pinned to a full-length commit SHA | Implemented |
 | AC-008 | the site is deployed | the page is opened in a browser | both themes, mobile nav, project filtering, and reduced-motion behave as on GitHub Pages (manual) | Pending |
-| AC-009 | the site is deployed | the privacy invariants are checked on the rendered body | no email address, phone number, or credential appears | Pending |
-| AC-010 | the GitHub Pages site | a push to `main` occurs | GitHub Pages still deploys and remains reachable (co-hosting preserved) | Pending |
-| AC-011 | a valid OIDC identity and existing resource group are configured | the infrastructure workflow is manually dispatched with valid parameters | the Free-tier SWA resource is provisioned and its default hostname is returned | Pending |
-| AC-012 | the infrastructure workflow has provisioned the resource once | it is dispatched again with identical parameters | the same resource is updated/converged; no duplicate SWA resource is created | Pending |
-| AC-013 | the ARM template, parameters, and workflows are inspected | provisioning and deployment configuration are reviewed | no GitHub PAT or long-lived Azure credential is present; ARM does not link a repository or generate a workflow | Pending |
-| AC-014 | the SWA resource is provisioned and its token is configured as a protected environment secret | a green test run reaches the deploy job | the app deploy uses only the secret reference and the token is absent from repository files and logs | Pending |
-| AC-015 | the repository and infrastructure workflow are inspected | the OIDC and permission configuration is reviewed | Azure login uses OIDC and permissions are least-privilege for the target resource group | Pending |
+| AC-009 | the site is deployed | the privacy invariants are checked on the rendered body | no email address, phone number, or credential appears | Implemented |
+| AC-010 | the GitHub Pages site | a push to `main` occurs | GitHub Pages still deploys and remains reachable (co-hosting preserved) | Implemented |
+| AC-011 | a valid OIDC identity and existing resource group are configured | the infrastructure workflow is manually dispatched with valid parameters | the Free-tier SWA resource is provisioned and its default hostname is returned | Implemented |
+| AC-012 | the infrastructure workflow has provisioned the resource once | it is dispatched again with identical parameters | the same resource is updated/converged; no duplicate SWA resource is created | Implemented |
+| AC-013 | the ARM template, parameters, and workflows are inspected | provisioning and deployment configuration are reviewed | no GitHub PAT or long-lived Azure credential is present; ARM does not link a repository or generate a workflow | Implemented |
+| AC-014 | the SWA resource is provisioned and its token is configured as a protected environment secret | a green test run reaches the deploy job | the app deploy uses only the secret reference and the token is absent from repository files and logs | Implemented |
+| AC-015 | the repository and infrastructure workflow are inspected | the OIDC and permission configuration is reviewed | Azure login uses OIDC and permissions are least-privilege for the target resource group | Implemented |
 | AC-016 | an implementation bot has prepared the Azure changes and branch protection with required review + required CI is enabled on `main` | it opens a pull request targeting `main` | the PR runs CI, requires review before merge, and does not deploy to production before merge | Pending |
-| AC-017 | a same-repository pull request has passed its test job | the preview deploy job completes and the PR is later closed | a preview URL is available during review and the preview is closed after the PR closes | Pending |
-| AC-018 | a pull request originates from a fork | CI completes | no SWA preview deploy runs and no SWA deployment secret is available to the job | Pending |
-| AC-019 | the SWA resource or deployment secret is not ready | the CI workflow runs | production and preview deployment jobs are skipped without failing CI; after setup and readiness is enabled, a manual main-branch run tests before deploying | Pending |
-| AC-020 | the repository documentation | it is inspected | `README.md` and `.github/instructions.md` name the Azure origin, the OIDC provisioning and deployment-token content-deploy mechanisms, and the co-hosting arrangement | Pending |
-| AC-021 | a push to a non-`main` branch | the CI workflow runs | no production deploy job runs (production is guarded to `main` pushes and manual runs on `main`) | Pending |
-| AC-022 | rapid successive pushes to `main` | deploy runs overlap | the newest revision is the one published; an older run does not overwrite a newer revision | Pending |
-| AC-023 | the Azure workflows and site config are removed per the documented rollback | the procedure is followed | GitHub Pages remains reachable; removing repository files does not delete the provisioned Azure resource, which is a separate documented operator action | Pending |
+| AC-017 | a same-repository pull request has passed its test job | the preview deploy job completes and the PR is later closed | a preview URL is available during review and the preview is closed after the PR closes | Implemented |
+| AC-018 | a pull request originates from a fork | CI completes | no SWA preview deploy runs and no SWA deployment secret is available to the job | Implemented |
+| AC-019 | the SWA resource or deployment secret is not ready | the CI workflow runs | production and preview deployment jobs are skipped without failing CI; after setup and readiness is enabled, a manual main-branch run tests before deploying | Implemented |
+| AC-020 | the repository documentation | it is inspected | `README.md` and `.github/instructions.md` name the Azure origin, the OIDC provisioning and deployment-token content-deploy mechanisms, and the co-hosting arrangement | Implemented |
+| AC-021 | a push to a non-`main` branch | the CI workflow runs | no production deploy job runs (production is guarded to `main` pushes and manual runs on `main`) | Implemented |
+| AC-022 | rapid successive pushes to `main` | deploy runs overlap | the newest revision is the one published; an older run does not overwrite a newer revision | Implemented |
+| AC-023 | the Azure workflows and site config are removed per the documented rollback | the procedure is followed | GitHub Pages remains reachable; removing repository files does not delete the provisioned Azure resource, which is a separate documented operator action | Implemented |
+| AC-024 | the repository workflows and secrets are inspected on `main` | files and settings are reviewed | `.github/workflows/azure-static-web-apps-kind-beach-0e4ff7a00.yml` is deleted, no workflow references the old secret, and the plain repository secret `AZURE_STATIC_WEB_APPS_API_TOKEN_KIND_BEACH_0E4FF7A00` is removed | Implemented |
 
 ## 8. Traceability
 
@@ -181,6 +183,7 @@ remote host.
 | NFR-011 | AC-011, AC-013 | Manual: confirm environment-specific values are supplied at runtime or via protected GitHub configuration, and the parameter example holds no secret or subscription-specific identifier |
 | FR-020 | AC-016 | Inspect the bot-authored PR target, CI result, review gate, and absence of production deployment before merge |
 | FR-021 | AC-019 | Inspect the readiness guards; verify CI passes with production and preview CD skipped before setup and a main-branch manual run deploys only after the test job passes |
+| FR-022 | AC-024 | Manual: inspect `.github/workflows/` on `main` to confirm the generated file is deleted; inspect repository secrets to confirm `AZURE_STATIC_WEB_APPS_API_TOKEN_KIND_BEACH_0E4FF7A00` is removed |
 
 > **Note on automated evidence.** This repository's suite (`tests/`) is a DOM/behaviour harness and
 > cannot exercise a remote host or a GitHub Actions run, so every criterion above is a documented
