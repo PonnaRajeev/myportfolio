@@ -1,5 +1,5 @@
 ---
-name: "plan"
+name: "app-plan"
 description: "Use after a spec exists to record the technical approach, affected files, decisions and risks in plan.md. Spec-driven development step 2 of 3."
 argumentHint: "[spec id, e.g. 002-project-filtering]"
 ---
