@@ -174,11 +174,31 @@ the tests drive the app through real DOM events rather than calling functions di
 
 ## 7. Deployment
 
-- GitHub Pages, source = `main` branch, `/ (root)`.
-- **Every push to `main` redeploys the live site automatically.** There is no staging environment —
-  treat `main` as production.
-- CI (`.github/workflows/tests.yml`) runs the test suite on push and PR. A red run does not block the
-  Pages deploy, so **check CI after pushing to `main`**.
+The portfolio uses an additive **dual-hosting** model:
+
+1. **GitHub Pages (Primary):** source = `main` branch, `/ (root)`. Every push to `main` redeploys the
+   live site automatically.
+2. **Azure Static Web Apps (Secondary):** deployed via GitHub Actions workflow CD jobs integrated into
+   `.github/workflows/tests.yml`.
+
+### Deployment architecture & controls
+
+- **Co-hosting:** Both hosts serve the site in parallel. GitHub Pages remains live at all times.
+  Removing Azure configuration or workflows has zero impact on Pages.
+- **ARM Provisioning:** `.github/workflows/azure-static-web-apps-provision.yml` uses GitHub Actions
+  OIDC federation (`permissions: id-token: write`) to deploy `infra/azure/static-web-apps/template.json`.
+  No static Azure client secret or GitHub PAT is used; Azure does not generate repository workflows.
+- **Content Deployment:** Integrated in `.github/workflows/tests.yml` after the `test` job succeeds:
+  - Pushes to `main` or manual dispatch on `main` deploy to production.
+  - Same-repository PRs deploy previews after tests pass; previews are closed on PR close.
+  - Fork PRs run CI tests only and never receive deployment tokens.
+  - Gated by repository variable `vars.SWA_DEPLOY_READY == 'true'`. When disabled or unset, deploy jobs
+    skip without failing CI.
+  - Authenticates via protected environment secret `AZURE_STATIC_WEB_APPS_API_TOKEN` under the
+    `production` environment.
+- **Rollback:** Deleting `.github/workflows/azure-static-web-apps-provision.yml`, the CD jobs in
+  `tests.yml`, and `staticwebapp.config.json` rolls back the Azure delivery path cleanly while
+  Pages continues serving. Deleting the Azure cloud resource is a separate operator action in Azure.
 
 ### What Pages publishes (verified on the live site)
 

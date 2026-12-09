@@ -1,0 +1,76 @@
+name: Azure Static Web Apps Infrastructure Provisioning
+
+# Manually dispatched workflow to provision the Azure Static Web Apps resource
+# using an adapted ARM template and GitHub Actions OIDC federation.
+# Scoped to an existing resource group with least-privilege permissions.
+
+on:
+  workflow_dispatch:
+    inputs:
+      resource_group_name:
+        description: "Target Azure Resource Group (must already exist)"
+        required: true
+        type: string
+      app_name:
+        description: "Name for the Azure Static Web App resource"
+        required: true
+        type: string
+        default: "swa-portfolio-prod"
+      location:
+        description: "Azure Region for the Static Web App"
+        required: false
+        type: string
+        default: "eastus2"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: azure-swa-provision-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Validate and Provision SWA
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Authenticate to Azure via OIDC
+        uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Validate ARM Template
+        uses: Azure/arm-deploy@a1361c2c2cd398621955b16ca32e01c65ea340f5 # v2.0.0
+        with:
+          scope: resourcegroup
+          resourceGroupName: ${{ inputs.resource_group_name }}
+          template: infra/azure/static-web-apps/template.json
+          parameters: name=${{ inputs.app_name }} location=${{ inputs.location }}
+          deploymentMode: Validate
+
+      - name: Provision Static Web App (Idempotent Apply)
+        id: arm_deploy
+        uses: Azure/arm-deploy@a1361c2c2cd398621955b16ca32e01c65ea340f5 # v2.0.0
+        with:
+          scope: resourcegroup
+          resourceGroupName: ${{ inputs.resource_group_name }}
+          template: infra/azure/static-web-apps/template.json
+          parameters: name=${{ inputs.app_name }} location=${{ inputs.location }}
+          deploymentMode: Incremental
+
+      - name: Display Resource Summary
+        run: |
+          echo "Azure Static Web App provisioned successfully."
+          echo "Resource Name: ${{ inputs.app_name }}"
+          echo "Resource Group: ${{ inputs.resource_group_name }}"
+          echo "Default Hostname: ${{ steps.arm_deploy.outputs.defaultHostname }}"
+          echo "NOTE: Retrieve the deployment token via Azure Portal or Azure CLI and store it as"
+          echo "the protected environment secret 'AZURE_STATIC_WEB_APPS_API_TOKEN' in the 'production' environment."
